@@ -11,7 +11,7 @@ Reusable **Liquid Glass** SDK for Android written in **Kotlin + Jetpack Compose 
 | Minimum OS | **Android 14 (`minSdk = 34`)** across all 3 modules. **No Android 13 / API 33 branches** and no `SDK_INT` fallback paths |
 | `compileSdk` / Demo `targetSdk` | `35` / `35` — chosen because build environment has Android SDK `android-35` + build-tools `35.0.0` installed; runtime floor stays Android 14 and all used APIs (`RuntimeShader`, `RenderEffect.createRuntimeShaderEffect` API 33+, `RenderEffect` chain API 29+, Compose `GraphicsLayer`) are present on API 34 |
 | Toolchain | Gradle `8.10` (wrapper), AGP `8.7.3`, Kotlin `2.0.21`, Compose BOM `2024.12.01`, JDK `17` bytecode target (JDK 17/21 to build; CI uses Temurin 21) |
-| License | **Not yet chosen by the repository owner — no `LICENSE` file is included yet.** Confirm a license before redistribution or Maven publication |
+| License | **MIT** — see [LICENSE](LICENSE) (Copyright (c) 2026 uahz); `<licenses>` metadata is included in both Maven POMs |
 
 ---
 
@@ -222,7 +222,7 @@ dependencies {
 }
 ```
 
-`glass-compose` declares `api(project(":glass-core"))` so `glass-core` comes in transitively. Full remote Maven Central release procedure (signing, Central Portal, POM `<licenses>`/`<scm>` after license confirmation, namespace ownership) is documented in [Publishing](docs/publishing.md) — **none of it has been executed online yet**.
+`glass-compose` declares `api(project(":glass-core"))` so `glass-core` comes in transitively. Full remote Maven Central release procedure (signing, Central Portal, namespace ownership; POM `<licenses>`/`<scm>`/`<developers>` are already configured for MIT / `uahz`) is documented in [Publishing](docs/publishing.md) — **no remote Maven Central release has been executed yet**.
 
 ---
 
@@ -528,4 +528,4 @@ CI runs only after pushing to GitHub; no GitHub-hosted CI result is claimed befo
 
 ## 12. License
 
-No license has been selected by the project owner yet, so **this repository intentionally does not contain a `LICENSE` file** and POM `<licenses>` metadata is pending. Confirm a license (for example MIT or Apache-2.0) with the owner before redistribution or remote Maven publication. Icons (`GlassTabIcons`) and Demo artwork are original to this project; no Apple proprietary code, SF Symbols, or assets are included.
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) (Copyright (c) 2026 uahz). Both `glass-core` and `glass-compose` POMs declare `<licenses>` (`MIT License`), `<scm>`, and `<developers>` accordingly. Icons (`GlassTabIcons`) and Demo artwork are original to this project; no Apple proprietary code, SF Symbols, or assets are included.

@@ -11,7 +11,7 @@
 | 最低系统版本 | 全部 3 个模块统一 **`minSdk = 34`（Android 14+）**，**无 Android 13 / API 33 分支**，无 `SDK_INT` 回退路径 |
 | `compileSdk` / Demo `targetSdk` | `35` / `35`——构建环境安装了 `android-35` 平台与 `35.0.0` build-tools，因此采用 `compileSdk = 35`；运行时最低版本仍为 Android 14，所有用到的 API（`RuntimeShader`、`RenderEffect.createRuntimeShaderEffect` API 33+、`RenderEffect` 链 API 29+、Compose `GraphicsLayer`）在 API 34 均已具备 |
 | 构建工具链 | Gradle `8.10`（wrapper）、AGP `8.7.3`、Kotlin `2.0.21`、Compose BOM `2024.12.01`、字节码目标 JDK `17`（构建需 JDK 17/21，CI 用 Temurin 21） |
-| 许可证 | **仓库所有者尚未选定许可证——当前未包含 `LICENSE` 文件。** 再分发或发布到 Maven 前请先确认许可证 |
+| 许可证 | **MIT**——见 [LICENSE](LICENSE)（Copyright (c) 2026 uahz）；两个 Maven POM 均已包含 `<licenses>` 元数据 |
 
 ---
 
@@ -222,7 +222,7 @@ dependencies {
 }
 ```
 
-`glass-compose` 声明了 `api(project(":glass-core"))`，会自动传递引入 `glass-core`。完整的 Maven Central 远程发布步骤（签名、Central Portal、确认许可证后的 POM `<licenses>`/`<scm>`、命名空间归属）见 [发布指南](docs/zh-CN/publishing.md)——**目前尚未在线执行其中任何步骤**。
+`glass-compose` 声明了 `api(project(":glass-core"))`，会自动传递引入 `glass-core`。完整的 Maven Central 远程发布步骤（签名、Central Portal、命名空间归属；POM `<licenses>`/`<scm>`/`<developers>` 已按 MIT 与 `uahz` 配好）见 [发布指南](docs/zh-CN/publishing.md)——**目前尚未执行任何远程 Maven 发布**。
 
 ---
 
@@ -528,4 +528,4 @@ val report = ViewSamplingInspector.inspect(activity.window.decorView)
 
 ## 12. 许可证
 
-项目所有者尚未选定许可证，因此**本仓库当前刻意不包含 `LICENSE` 文件**，POM 中的 `<licenses>` 元数据也暂缓填写。在再分发或远程发布到 Maven 之前，请先与所有者确认许可证类型（例如 MIT 或 Apache-2.0）。图标（`GlassTabIcons`）与 Demo 插画均为本项目原创，不包含 Apple 专有代码、SF Symbols 或资产。
+本项目采用 **MIT License**——见 [LICENSE](LICENSE)（Copyright (c) 2026 uahz）。`glass-core` 与 `glass-compose` 的 POM 均已声明对应的 `<licenses>`（`MIT License`）、`<scm>` 与 `<developers>` 元数据。图标（`GlassTabIcons`）与 Demo 插画均为本项目原创，不包含 Apple 专有代码、SF Symbols 或资产。

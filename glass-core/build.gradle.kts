@@ -65,7 +65,26 @@ afterEvaluate {
                 pom {
                     name.set("AndroidLiquidGlass Core")
                     description.set("AGSL background sampling, refraction and material rendering core for AndroidLiquidGlass.")
-                    url.set(findProperty("POM_URL")?.toString() ?: "https://github.com/uahz/AndroidLiquidGlass")
+                    val repoUrl = "https://github.com/uahz/AndroidLiquidGlass"
+                    url.set(findProperty("POM_URL")?.toString() ?: repoUrl)
+                    licenses {
+                        license {
+                            name.set("MIT License")
+                            url.set("$repoUrl/blob/main/LICENSE")
+                            distribution.set("repo")
+                        }
+                    }
+                    developers {
+                        developer {
+                            id.set("uahz")
+                            name.set("uahz")
+                        }
+                    }
+                    scm {
+                        connection.set("scm:git:git://github.com/uahz/AndroidLiquidGlass.git")
+                        developerConnection.set("scm:git:ssh://github.com/uahz/AndroidLiquidGlass.git")
+                        url.set(repoUrl)
+                    }
                 }
             }
         }

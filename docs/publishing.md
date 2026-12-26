@@ -5,6 +5,7 @@
 ## 1. Publication status — read first
 
 - **Version**: `0.1.0-alpha01` — an **alpha pre-release**, never label it stable (`1.0` / `release`).
+- **License**: MIT — [`LICENSE`](../LICENSE) (`Copyright (c) 2026 uahz`), also declared in both library POMs via `<licenses>`.
 - **Online availability**: **`0.1.0-alpha01` is NOT published to Maven Central, Google Maven, or any remote Maven repository.** There is no public `io.github.androidliquidglass:glass-compose:0.1.0-alpha01` URL you can download today. Do not write `implementation("io.github.androidliquidglass:glass-compose:0.1.0-alpha01")` in a project expecting `mavenCentral()` alone to resolve it — it will fail until a remote release is actually performed and verified.
 - What works **right now**:
   1. Source module inclusion (`implementation(project(":glass-compose"))` in a composite/included build).
@@ -134,28 +135,27 @@ This section describes how to publish a real release to **Maven Central** via th
 
 ### 3.1 Prerequisites you must confirm before remote publishing
 
-1. **License confirmed by the repository owner**: no `LICENSE` file is committed yet (intentionally deferred until the user chooses). Maven Central **requires** a `<licenses>` block in POM metadata, and source redistribution requires a license. Do not publish before choosing and adding `LICENSE` + POM `<licenses>`.
+1. **License confirmed by the repository owner (done)**: MIT (`LICENSE` file present, copyright `(c) 2026 uahz`), and POM `<licenses>` is configured. Maven Central **requires** `<licenses>` in POM metadata.
 2. **GitHub owner & namespace ownership**:
    - The group `io.github.<name>` on Maven Central requires proving ownership of GitHub account/org `<name>` via Central Portal namespace verification.
-   - If you publish under your own GitHub username (e.g. `io.github.<your-username>`), pass `-PPOM_GROUP_ID=io.github.<your-username>` consistently for **both** `glass-core` and `glass-compose`. Only use `io.github.androidliquidglass` if you control the GitHub account/org `androidliquidglass` and verified that namespace in Central Portal.
-3. **GitHub repository created and confirmed** (public `AndroidLiquidGlass`), no force-push over an existing repository.
+   - The verified GitHub repository owner for this repo is **`uahz`**. If you publish to Maven Central under that GitHub username, pass `-PPOM_GROUP_ID=io.github.uahz` consistently for **both** `glass-core` and `glass-compose`. The default `io.github.androidliquidglass` is kept per project specification; using it on Maven Central requires controlling GitHub account/org `androidliquidglass` and verifying that namespace in Central Portal.
+3. **GitHub repository target**: public `https://github.com/uahz/AndroidLiquidGlass` (never force-push over an existing repository).
 
-### 3.2 POM metadata required by Maven Central (currently incomplete)
+### 3.2 POM metadata required by Maven Central (configured)
 
-Current POM blocks in `glass-core/build.gradle.kts` and `glass-compose/build.gradle.kts` set `name`, `description`, `url` — and leave:
-- `url` = `POM_URL` Gradle property or default `"https://github.com/uahz/AndroidLiquidGlass"` (GitHub owner `uahz` verified via authenticated GitHub API on 2026-12-26).
-- `licenses { ... }`, `scm { ... }`, `developers { ... }` — **not yet added** (`licenses` is pending owner choosing a license type; SCM/developer URLs below use verified owner `uahz`).
-
-Once license is confirmed, complete each library's `pom { ... }` block:
+Current POM blocks in `glass-core/build.gradle.kts` and `glass-compose/build.gradle.kts` already set:
+- `name`, `description`, and `url` (`POM_URL` property or default `"https://github.com/uahz/AndroidLiquidGlass"`).
+- `licenses { ... }` (`MIT License`, `url` = `https://github.com/uahz/AndroidLiquidGlass/blob/main/LICENSE`, `distribution` = `"repo"`), `developers { ... }` (`id`/`name` = `"uahz"`), and `scm { ... }` (git URLs for `uahz/AndroidLiquidGlass`) — all present in `build.gradle.kts` as shown below and verified in `publishToMavenLocal` generated POM XML:
 
 ```kotlin
 // Inside MavenPublication("mavenRelease") { pom { ... } }
 val repoUrl = "https://github.com/uahz/AndroidLiquidGlass"
-url.set(repoUrl)
+url.set(findProperty("POM_URL")?.toString() ?: repoUrl)
 licenses {
     license {
-        name.set("<LICENSE_NAME_CHOSEN_BY_OWNER>") // e.g. "The Apache License, Version 2.0" or "MIT License"
+        name.set("MIT License")
         url.set("$repoUrl/blob/main/LICENSE")
+        distribution.set("repo")
     }
 }
 developers {
@@ -167,7 +167,7 @@ developers {
 scm {
     connection.set("scm:git:git://github.com/uahz/AndroidLiquidGlass.git")
     developerConnection.set("scm:git:ssh://github.com/uahz/AndroidLiquidGlass.git")
-    url.set("$repoUrl")
+    url.set(repoUrl)
 }
 ```
 

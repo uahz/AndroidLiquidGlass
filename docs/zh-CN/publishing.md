@@ -5,6 +5,7 @@
 ## 1. 发布状态——请先阅读
 
 - **版本号**：`0.1.0-alpha01`——**alpha 预发布版**，绝不能标注为稳定版（`1.0` / `release`）。
+- **许可证**：MIT——[`LICENSE`](../../LICENSE)（`Copyright (c) 2026 uahz`），两个库的 POM 中均已通过 `<licenses>` 声明。
 - **线上可用性**：**`0.1.0-alpha01` 尚未发布到 Maven Central、Google Maven 或任何远程 Maven 仓库。** 目前不存在可下载的公开 `io.github.androidliquidglass:glass-compose:0.1.0-alpha01` 远程地址。不要指望只在工程里写 `implementation("io.github.androidliquidglass:glass-compose:0.1.0-alpha01")` 就能从 `mavenCentral()` 拉到它——在真正完成远程发布并验证前，那样做会解析失败。
 - **现在就能用**的两种方式：
   1. 源码模块直接依赖（在组合构建/同一工程中 `implementation(project(":glass-compose"))`）。
@@ -132,30 +133,29 @@ dependencies {
 
 本节说明如何通过 **Sonatype Central Portal**（`central.sonatype.com`）真正发布到 **Maven Central**。**本仓库目前尚未执行其中任何一步。** 在完成远程 `publish`、Portal 发布审核并确认 Maven Central 公共 URL 可访问之前，切勿对用户宣称构件已上线。
 
-### 3.1 远程发布前必须确认的 prerequisites
+### 3.1 远程发布前必须确认的前提条件
 
-1. **许可证（License）由仓库所有者确认**：当前刻意未提交 `LICENSE` 文件（等待用户选定类型）。Maven Central **强制要求** POM 中包含 `<licenses>` 元数据，源码再分发也需要许可证。在选定许可证并补齐 `LICENSE` 与 POM `<licenses>` 之前不要发布。
+1. **许可证（License）已由仓库所有者确认（已完成）**：采用 MIT（`LICENSE` 文件已存在，Copyright `(c) 2026 uahz`），POM `<licenses>` 已配置。Maven Central **强制要求** POM 中包含 `<licenses>` 元数据。
 2. **GitHub 所有者与命名空间归属**：
    - Maven Central 上 `io.github.<name>` 组 ID 需要通过证明对 GitHub 账号/组织 `<name>` 的所有权（在 Central Portal 做命名空间验证）才能使用。
-   - 如果你以自己的 GitHub 用户名发布（例如 `io.github.<你的用户名>`），请对 `glass-core` 和 `glass-compose` 一致传入 `-PPOM_GROUP_ID=io.github.<你的用户名>`。只有当你控制 GitHub 账号/组织 `androidliquidglass` 且已在 Central Portal 验证该命名空间时，才能用 `io.github.androidliquidglass`。
-3. **GitHub 仓库已确认创建**（公开 `AndroidLiquidGlass`），绝不强推覆盖已有仓库。
+   - 本仓库已验证的 GitHub 所有者为 **`uahz`**。若以该 GitHub 用户名发布 Maven Central，请对 `glass-core` 和 `glass-compose` 一致传入 `-PPOM_GROUP_ID=io.github.uahz`。默认 `io.github.androidliquidglass` 按项目规范保留；要在 Maven Central 使用它，必须控制 GitHub 账号/组织 `androidliquidglass` 并在 Central Portal 验证该命名空间。
+3. **GitHub 仓库目标**：公开 `https://github.com/uahz/AndroidLiquidGlass`（绝不强推覆盖已有仓库）。
 
-### 3.2 Maven Central 要求的 POM 元数据（当前尚未补齐）
+### 3.2 Maven Central 要求的 POM 元数据（已配置）
 
-当前两个库的 `pom { ... }` 只设置了 `name`、`description`、`url`：
-- `url` = `POM_URL` 属性或默认 `"https://github.com/uahz/AndroidLiquidGlass"`（GitHub 所有者 `uahz` 已于 2026-12-26 通过 GitHub API 鉴权验证）。
-- `licenses { ... }`、`scm { ... }`、`developers { ... }`——**尚未添加**（`licenses` 待所有者选定许可证类型；下方 SCM 与开发者 URL 使用已核实的 `uahz`）。
-
-许可证确认后，在每个库的 `pom { ... }` 中补全：
+当前两个库的 `pom { ... }`（`glass-core/build.gradle.kts` 与 `glass-compose/build.gradle.kts`）均已配置：
+- `name`、`description`，以及 `url`（`POM_URL` 属性或默认 `"https://github.com/uahz/AndroidLiquidGlass"`）。
+- `licenses { ... }`（`MIT License`，`url` = `https://github.com/uahz/AndroidLiquidGlass/blob/main/LICENSE`，`distribution` = `"repo"`）、`developers { ... }`（`id`/`name` = `"uahz"`）与 `scm { ... }`（`uahz/AndroidLiquidGlass` 的 git URL）——下方代码与 `build.gradle.kts` 一致，且已在 `publishToMavenLocal` 生成的 POM XML 中核对：
 
 ```kotlin
 // 位于 MavenPublication("mavenRelease") { pom { ... } } 内
 val repoUrl = "https://github.com/uahz/AndroidLiquidGlass"
-url.set(repoUrl)
+url.set(findProperty("POM_URL")?.toString() ?: repoUrl)
 licenses {
     license {
-        name.set("<所有者选定的许可证名称>") // 例如 "The Apache License, Version 2.0" 或 "MIT License"
+        name.set("MIT License")
         url.set("$repoUrl/blob/main/LICENSE")
+        distribution.set("repo")
     }
 }
 developers {
@@ -167,7 +167,7 @@ developers {
 scm {
     connection.set("scm:git:git://github.com/uahz/AndroidLiquidGlass.git")
     developerConnection.set("scm:git:ssh://github.com/uahz/AndroidLiquidGlass.git")
-    url.set("$repoUrl")
+    url.set(repoUrl)
 }
 ```
 
