@@ -4,6 +4,7 @@
 
 ## 1. 发布状态——请先阅读
 
+- **源码仓库**：`https://github.com/uahz/AndroidLiquidGlass`（公开 GitHub 仓库，MIT 许可证；已推送并经 CI 验证）。
 - **版本号**：`0.1.0-alpha01`——**alpha 预发布版**，绝不能标注为稳定版（`1.0` / `release`）。
 - **许可证**：MIT——[`LICENSE`](../../LICENSE)（`Copyright (c) 2026 uahz`），两个库的 POM 中均已通过 `<licenses>` 声明。
 - **线上可用性**：**`0.1.0-alpha01` 尚未发布到 Maven Central、Google Maven 或任何远程 Maven 仓库。** 目前不存在可下载的公开 `io.github.androidliquidglass:glass-compose:0.1.0-alpha01` 远程地址。不要指望只在工程里写 `implementation("io.github.androidliquidglass:glass-compose:0.1.0-alpha01")` 就能从 `mavenCentral()` 拉到它——在真正完成远程发布并验证前，那样做会解析失败。

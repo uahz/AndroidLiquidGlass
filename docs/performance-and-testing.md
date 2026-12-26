@@ -9,7 +9,7 @@
 2. **This environment has NO CPU virtualization acceleration and NO hardware GPU.** The emulator runs under **TCG** (`-accel off`, pure software x86_64 instruction emulation on the host) and **SwiftShader** (`-gpu swiftshader_indirect`, software graphics rendering). AGSL `RenderEffect` shaders and blur passes execute on **software rasterization**, not a hardware GPU.
 3. **Consequently, frame durations, jank rates, and 2–3-frame-per-10-second idle throughput below reflect software emulation load and are orders of magnitude slower than an Android 14 phone with a real GPU.** They must **never** be used to claim frame rates, smoothness, or hardware performance of this library.
 4. **Physical-device performance is UNMEASURED (未测量).** No physical Android 14+ phone/tablet was attached to this environment. No real-hardware JankStats, FPS, or hardware GPU frame-time results exist yet.
-5. **GitHub Actions CI has not run yet.** `.github/workflows/android-ci.yml` is committed, but no GitHub repository push has been performed (pending user confirmation of GitHub account/authorization and license). CI status is **UNVERIFIED** until an actual push and green workflow run.
+5. **GitHub Actions CI has been run and passed on GitHub-hosted runners.** Repository: [`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass) (public, MIT). First verified run: [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517) for commit `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` — both jobs `success`, **23/23 JVM unit tests** and **17/17 instrumented tests** verified by downloading and parsing the uploaded HTML report artifacts (details in Section 7.3). Later commits trigger fresh runs of their own; check the Actions tab for the run matching the exact commit you are inspecting.
 
 ---
 
@@ -313,7 +313,31 @@ Consequences when system animator scale is `0`:
   - Compose `Animatable` springs run at zero duration scale (snap/settle immediately, which generally makes `waitUntil` assertions on settled positions faster and less flaky).
   - Tab Bar drag assertions (`tapAndHorizontalDrag_...`) check `effectivePositionInSlots` *during* finger-down drag scrubbing, which is driven directly by pointer position rather than spring animation — designed to remain valid under reduce motion.
   - Backdrop ambient animation is paused under system reduce motion (`reduceMotion` accessibility contract is honored, which is itself required behavior). Tests that check pixel changes from refraction do so by moving glass to a new backdrop region (pixel MAE from relocation), not by requiring background animation — e.g., `draggableCapsule_...` and `captureShowcaseLightDarkAndDraggableCapsule` compare pixels at the relocated position.
-- **CI is still UNVERIFIED until actually pushed to GitHub**: we have not run `connectedDebugAndroidTest` locally with `animator_duration_scale = 0` across all 16 functional tests, and GitHub-hosted KVM runner timing differs from local TCG. Therefore we do **not** claim the GitHub Actions workflow passes; only that `.github/workflows/android-ci.yml` is provided and local JVM (23/23) + local instrumented (17/17 on scale `1`) runs passed.
+- **Verified on GitHub Actions (run 51899912517, commit `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`)**: the CI emulator ran with `disable-animations: true` (`animator_duration_scale = 0`) on a GitHub-hosted KVM-enabled runner and **all 17 instrumented tests passed**, including the 16 functional tests and `PerfWindowsInstrumentedTest`. Local JVM (23/23) and local TCG instrumented (17/17 on scale `1`) results remain recorded separately above.
+
+### 7.3 Verified GitHub Actions CI run (real records)
+
+| Item | Real value |
+| --- | --- |
+| Repository | `https://github.com/uahz/AndroidLiquidGlass` (public, MIT) |
+| Run | [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517) (`event = push`, workflow `Android CI`, `.github/workflows/android-ci.yml`) |
+| Commit SHA | `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` |
+| Run wall timestamps | created `2026-12-26T04:58:58Z`, completed/updated `2026-12-26T05:16:49Z` |
+| Overall conclusion | `status = completed`, `conclusion = success` |
+| Job 1: `Build & JVM unit tests` (id `160460748210`) | `success`, `2026-12-26T04:59:03Z` → `2026-12-26T05:01:20Z`; Gradle build + unit test step `04:59:07Z` → `05:00:58Z` |
+| Job 2: `Instrumented tests (API 34 emulator)` (id `160461551468`) | `success`, `2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`; connected-test step `05:01:45Z` → ~`05:16:30Z` (includes emulator install/boot) |
+
+Counts below were read by downloading the run's uploaded HTML report artifacts (`unit-test-reports` id `17893241486`, `connected-test-reports` id `17894440282`) via the GitHub API and parsing each report's `index.html` and per-class rows — not inferred from green badges:
+
+| Suite (from artifact path) | Classes & counts | Total tests | Failures | Ignored / Skipped | Report duration |
+| --- | --- | --- | --- | --- | --- |
+| `glass-core` JVM (`testDebugUnitTest`) | `GlassLensGeometryTest` 4, `GlassRenderCorePolicyTest` 4, `GlassShaderContractTest` 4, `GlassTabIndicatorMathTest` 7 | 19 | 0 | 0 | 0.113 s |
+| `glass-compose` JVM (`testDebugUnitTest`) | `GlassFloatingTabBarDefaultsTest` 4 | 4 | 0 | 0 | 0.029 s |
+| `glass-compose` instrumented (`connectedDebugAndroidTest`) | `GlassFloatingTabBarInstrumentedTest` 4 (1m11.96s), `GlassRefractionAndComponentsInstrumentedTest` 6 (1m37.59s) | 10 | 0 | 0 | 2m49.55s |
+| `demo` instrumented (`connectedDebugAndroidTest`) | `DemoAppInstrumentedTest` 4 (2m56.00s), `DemoShowcaseEvidenceInstrumentedTest` 2 (5m9.94s), `PerfWindowsInstrumentedTest` 1 (58.781s) | 7 | 0 | 0 | 9m4.72s |
+| **Total verified on GitHub CI** | 4 JVM classes + 5 instrumented classes | **23 JVM + 17 instrumented** | **0** | **0** | — |
+
+Artifacts also uploaded on this run: `unit-test-reports` (16,684 bytes zip), `connected-test-reports` (15,696 bytes zip), and `liquid-glass-demo-debug` (`demo-debug.apk`, 9,445,695 bytes zip size). Subsequent commits (e.g., docs recording these results and adding `test-results` XML paths to artifact uploads) have their own CI runs; always match the run's `head_sha` to the commit you are evaluating.
 
 ---
 

@@ -2,10 +2,13 @@
 
 > Language: **English** · [简体中文](README.zh-CN.md)
 
+[![Android CI](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml)
+
 Reusable **Liquid Glass** SDK for Android written in **Kotlin + Jetpack Compose + AGSL `RuntimeShader` + `RenderEffect` + `GraphicsLayer`**.
 
 | Item | Value |
 | --- | --- |
+| Repository | [github.com/uahz/AndroidLiquidGlass](https://github.com/uahz/AndroidLiquidGlass) (public, MIT) |
 | Version | `0.1.0-alpha01` (**alpha pre-release — NOT a stable release**) |
 | Maven coordinates | `io.github.androidliquidglass:glass-core:0.1.0-alpha01`, `io.github.androidliquidglass:glass-compose:0.1.0-alpha01` (**not published online** — use `publishToMavenLocal` or source modules) |
 | Minimum OS | **Android 14 (`minSdk = 34`)** across all 3 modules. **No Android 13 / API 33 branches** and no `SDK_INT` fallback paths |
@@ -513,7 +516,14 @@ Latest locally verified run counts, logs, emulator settings, and CI status: [Per
 - `build-and-unit-test` (ubuntu-latest, JDK 21): runs JVM unit tests, builds `:glass-core`/`:glass-compose` release AARs and `:demo` debug APK, uploads test reports and demo APK artifacts.
 - `instrumented-tests-android-14` (needs unit tests): KVM-enabled API 34 `google_apis` x86_64 emulator via `reactivecircus/android-emulator-runner@v2` with `swiftshader_indirect` and `disable-animations: true` (note: `animator_duration_scale = 0` also triggers system reduce-motion path via `rememberSystemReduceMotion()`), running `connectedDebugAndroidTest` for both library and demo and uploading test reports.
 
-CI runs only after pushing to GitHub; no GitHub-hosted CI result is claimed before an actual push and green run.
+CI runs on pushes to `main`/`master`, pull requests, and manual dispatch (`workflow_dispatch`). A real GitHub-hosted run has completed with `conclusion = success`:
+
+- **Verified run (commit `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`)**: [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517) — created `2026-12-26T04:58:58Z`, completed `2026-12-26T05:16:49Z` (~17 min 51 s total).
+  - `Build & JVM unit tests`: `success` (`04:59:03Z` → `05:01:20Z`). Test report artifact parsed: **23/23 JVM unit tests passed** (`glass-core` 19, `glass-compose` 4; 0 failures, 0 ignored).
+  - `Instrumented tests (API 34 emulator)`: `success` (`05:01:37Z` → `05:16:48Z`, KVM enabled, `disable-animations: true`). Test report artifact parsed: **17/17 instrumented tests passed** (`glass-compose` 10 in 2m49.55s, `demo` 7 in 9m4.72s; 0 failures, 0 skipped).
+  - Artifacts uploaded and verified downloadable: `unit-test-reports`, `connected-test-reports`, `liquid-glass-demo-debug` (demo debug APK, 9,445,695 bytes).
+
+> Self-reference note: later commits (including the docs commit that records the run above) trigger a new CI run for their own commit SHA. The badge above and the [Actions tab](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) always show the run for the latest commit on `main`.
 
 ---
 

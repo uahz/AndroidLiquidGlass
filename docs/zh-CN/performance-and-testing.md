@@ -9,7 +9,7 @@
 2. **当前环境没有 CPU 虚拟化加速，也没有硬件 GPU**：模拟器运行在 **TCG**（`-accel off`，宿主机纯软件模拟执行 x86_64 指令）与 **SwiftShader**（`-gpu swiftshader_indirect`，软件图形渲染）之上。AGSL `RenderEffect` 着色器与模糊阶段都在**软件光栅化**上执行，而不是硬件 GPU。
 3. **因此下文中的帧耗时、卡顿率以及 10 秒空闲窗口仅 2–3 帧的吞吐，反映的是纯软件模拟负载，比真实带硬件 GPU 的 Android 14 手机慢几个数量级。** 绝不能拿这些数字宣传本库的帧率、流畅度或真机硬件性能。
 4. **真机性能为未测量（UNMEASURED / 未测量）。** 当前环境未接入任何 Android 14+ 真机手机/平板，不存在任何真机 JankStats、FPS 或硬件 GPU 帧耗时实测数据。
-5. **GitHub Actions CI 尚未运行过。** `.github/workflows/android-ci.yml` 已写好，但尚未向 GitHub 推送仓库（等待用户确认 GitHub 账号/授权与许可证类型）。在真正推送并跑绿工作流之前，CI 状态一律为**未验证（UNVERIFIED）**。
+5. **GitHub Actions CI 已在 GitHub 托管 runner 上真实运行并通过。** 仓库地址：[`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass)（公开，MIT）。首次已核实运行：提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` 对应的 [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517)——两个 job 均为 `success`，通过下载并解析上传的 HTML 测试报告构件核实 **23/23 JVM 单元测试**与 **17/17 仪器测试**全部通过（详见 7.3 节）。后续提交会各自触发新的 CI 运行；查看最新或特定提交的 CI 结果请以 Actions 页面中对应 commit SHA 的运行记录为准。
 
 ---
 
@@ -313,7 +313,31 @@ adb shell am instrument -w -r \
   - Compose `Animatable` 弹簧按零时长缩放（立即吸附/落定，一般会让 `waitUntil` 对稳定位置的断言更快、更不易抖动超时）。
   - Tab Bar 拖动断言（`tapAndHorizontalDrag_...`）检查的是手指按住拖动**过程中**的 `effectivePositionInSlots`，由指针位置直接驱动而非弹簧动画驱动——设计上在减少动态开启时依然成立。
   - 系统减少动态开启时背景环境动画暂停（这本身就是要遵守的无障碍契约）。检查折射像素变化的测试依靠把玻璃移到新背景区域（位置移动带来的 MAE 变化），而不是依赖背景动画——例如 `draggableCapsule_...` 和 `captureShowcaseLightDarkAndDraggableCapsule` 比较的是移动后新位置的像素。
-- **CI 在真正推送到 GitHub 之前仍然是未验证状态**：我们没有在本地以 `animator_duration_scale = 0` 把 16 个功能仪器测试全部重跑一遍，GitHub 托管 runner 的 KVM 环境时序也与本地 TCG 不同。因此我们不宣称 GitHub Actions 工作流已通过；只确认 `.github/workflows/android-ci.yml` 已提供，且本地 JVM（23/23）与本地仪器测试（`scale = 1` 下 17/17）均已跑通。
+- **已在 GitHub Actions 真实跑通验证（run 51899912517，提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`）**：CI 模拟器在 GitHub 托管的启用 KVM 的 runner 上以 `disable-animations: true`（`animator_duration_scale = 0`）运行，**全部 17 项仪器测试通过**（包含 16 项功能测试与 `PerfWindowsInstrumentedTest`）。本地 JVM（23/23）与本地 TCG 仪器测试（`scale = 1` 下 17/17）结果仍单独记录于上文。
+
+### 7.3 已核实的 GitHub Actions CI 运行（真实记录）
+
+| 项目 | 真实值 |
+| --- | --- |
+| 仓库地址 | `https://github.com/uahz/AndroidLiquidGlass`（公开，MIT） |
+| 运行记录 | [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517)（`event = push`，工作流 `Android CI`，`.github/workflows/android-ci.yml`） |
+| Commit SHA | `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` |
+| 运行墙钟时间 | 创建于 `2026-12-26T04:58:58Z`，完成/更新于 `2026-12-26T05:16:49Z` |
+| 总体结论 | `status = completed`，`conclusion = success` |
+| Job 1：`Build & JVM unit tests`（id `160460748210`） | `success`，`2026-12-26T04:59:03Z` → `2026-12-26T05:01:20Z`；Gradle 构建 + 单测步骤 `04:59:07Z` → `05:00:58Z` |
+| Job 2：`Instrumented tests (API 34 emulator)`（id `160461551468`） | `success`，`2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`；连接测试步骤 `05:01:45Z` → 约 `05:16:30Z`（含模拟器安装与启动） |
+
+下表数字来自通过 GitHub API 实际下载本次运行的 HTML 测试报告构件（`unit-test-reports` id `17893241486`、`connected-test-reports` id `17894440282`）并解析其中的 `index.html` 与分类行，**不是**仅凭 job 绿灯推断：
+
+| 测试套件（构件内路径） | 测试类与数量 | 总测试数 | 失败数 | 忽略 / 跳过 | 报告耗时 |
+| --- | --- | --- | --- | --- | --- |
+| `glass-core` JVM（`testDebugUnitTest`） | `GlassLensGeometryTest` 4、`GlassRenderCorePolicyTest` 4、`GlassShaderContractTest` 4、`GlassTabIndicatorMathTest` 7 | 19 | 0 | 0 | 0.113 s |
+| `glass-compose` JVM（`testDebugUnitTest`） | `GlassFloatingTabBarDefaultsTest` 4 | 4 | 0 | 0 | 0.029 s |
+| `glass-compose` 仪器测试（`connectedDebugAndroidTest`） | `GlassFloatingTabBarInstrumentedTest` 4（1m11.96s）、`GlassRefractionAndComponentsInstrumentedTest` 6（1m37.59s） | 10 | 0 | 0 | 2m49.55s |
+| `demo` 仪器测试（`connectedDebugAndroidTest`） | `DemoAppInstrumentedTest` 4（2m56.00s）、`DemoShowcaseEvidenceInstrumentedTest` 2（5m9.94s）、`PerfWindowsInstrumentedTest` 1（58.781s） | 7 | 0 | 0 | 9m4.72s |
+| **GitHub CI 已核实合计** | 4 个 JVM 测试类 + 5 个仪器测试类 | **23 JVM + 17 仪器** | **0** | **0** | — |
+
+本次运行同时上传的构件：`unit-test-reports`（zip 16,684 字节）、`connected-test-reports`（zip 15,696 字节）、`liquid-glass-demo-debug`（Demo debug APK，zip 9,445,695 字节）。后续提交（例如记录上述结果的文档与把 `test-results` XML 路径加入构件归档的改动）会有各自独立的 CI 运行；评估某个提交时请务必核对运行记录的 `head_sha` 与该提交一致。
 
 ---
 

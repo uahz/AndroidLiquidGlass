@@ -2,10 +2,13 @@
 
 > 语言：**简体中文** · [English](README.md)
 
+[![Android CI](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml)
+
 基于 **Kotlin + Jetpack Compose + AGSL `RuntimeShader` + `RenderEffect` + `GraphicsLayer`** 实现的可复用 Android **液态玻璃（Liquid Glass）** 多模块 SDK。
 
 | 项目 | 值 |
 | --- | --- |
+| 仓库地址 | [github.com/uahz/AndroidLiquidGlass](https://github.com/uahz/AndroidLiquidGlass)（公开仓库，MIT 许可证） |
 | 版本 | `0.1.0-alpha01`（**alpha 预发布版——非稳定版**） |
 | Maven 坐标 | `io.github.androidliquidglass:glass-core:0.1.0-alpha01`、`io.github.androidliquidglass:glass-compose:0.1.0-alpha01`（**尚未发布到线上仓库**——请用 `publishToMavenLocal` 或源码模块依赖） |
 | 最低系统版本 | 全部 3 个模块统一 **`minSdk = 34`（Android 14+）**，**无 Android 13 / API 33 分支**，无 `SDK_INT` 回退路径 |
@@ -513,7 +516,14 @@ val report = ViewSamplingInspector.inspect(activity.window.decorView)
 - `build-and-unit-test`（ubuntu-latest，JDK 21）：运行 JVM 单元测试，构建 `:glass-core`/`:glass-compose` release AAR 与 `:demo` debug APK，上传测试报告与 Demo APK 构件。
 - `instrumented-tests-android-14`（依赖前一任务通过）：通过 `reactivecircus/android-emulator-runner@v2` 在 KVM 加速的 API 34 `google_apis` x86_64 模拟器上以 `swiftshader_indirect` 和 `disable-animations: true` 运行（注意：`animator_duration_scale = 0` 也会通过 `rememberSystemReduceMotion()` 触发系统减少动态分支），执行库和 Demo 的 `connectedDebugAndroidTest` 并上传测试报告。
 
-只有在实际推送到 GitHub 后才会触发 CI；在真实推送并跑绿之前，不宣称任何 GitHub 托管 CI 结果。
+CI 在推送到 `main`/`master`、发起 Pull Request 或手动触发（`workflow_dispatch`）时运行。已有一次真实的 GitHub 托管运行以 `conclusion = success` 完成：
+
+- **已核实的运行（提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`）**：[`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517)——创建于 `2026-12-26T04:58:58Z`，完成于 `2026-12-26T05:16:49Z`（全程约 17 分 51 秒）。
+  - `Build & JVM unit tests`：`success`（`04:59:03Z` → `05:01:20Z`）。下载并解析测试报告构件：**23/23 JVM 单元测试通过**（`glass-core` 19 项、`glass-compose` 4 项；0 失败、0 忽略）。
+  - `Instrumented tests (API 34 emulator)`：`success`（`05:01:37Z` → `05:16:48Z`，已启用 KVM，`disable-animations: true`）。下载并解析测试报告构件：**17/17 仪器测试通过**（`glass-compose` 10 项耗时 2m49.55s，`demo` 7 项耗时 9m4.72s；0 失败、0 跳过）。
+  - 构件已上传并验证可下载：`unit-test-reports`、`connected-test-reports`、`liquid-glass-demo-debug`（Demo debug APK，9,445,695 字节）。
+
+> 自引用说明：后续提交（包括记录上述结果的文档提交本身）都会按自身 commit SHA 触发一次新的 CI 运行。上方徽章与 [Actions 页面](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) 始终对应 `main` 上最新提交的运行状态。
 
 ---
 

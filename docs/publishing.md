@@ -4,6 +4,7 @@
 
 ## 1. Publication status — read first
 
+- **Source repository**: `https://github.com/uahz/AndroidLiquidGlass` (public GitHub repository, MIT license; pushed and CI-verified).
 - **Version**: `0.1.0-alpha01` — an **alpha pre-release**, never label it stable (`1.0` / `release`).
 - **License**: MIT — [`LICENSE`](../LICENSE) (`Copyright (c) 2026 uahz`), also declared in both library POMs via `<licenses>`.
 - **Online availability**: **`0.1.0-alpha01` is NOT published to Maven Central, Google Maven, or any remote Maven repository.** There is no public `io.github.androidliquidglass:glass-compose:0.1.0-alpha01` URL you can download today. Do not write `implementation("io.github.androidliquidglass:glass-compose:0.1.0-alpha01")` in a project expecting `mavenCentral()` alone to resolve it — it will fail until a remote release is actually performed and verified.
