@@ -521,15 +521,16 @@ val report = ViewSamplingInspector.inspect(activity.window.decorView)
 - `build-and-unit-test`（ubuntu-latest，JDK 21）：运行 JVM 单元测试，构建 `:glass-core`/`:glass-compose` release AAR 与 `:demo` debug APK，上传测试报告与 Demo APK 构件。
 - `instrumented-tests-android-14`（依赖前一任务通过）：通过 `reactivecircus/android-emulator-runner@v2` 在 KVM 加速的 API 34 `google_apis` x86_64 模拟器上以 `swiftshader_indirect` 和 `disable-animations: true` 运行（注意：`animator_duration_scale = 0` 也会通过 `rememberSystemReduceMotion()` 触发系统减少动态分支），用**两次串行**的 `./gradlew` 调用（先 `:glass-compose:connectedDebugAndroidTest`，再 `:demo:connectedDebugAndroidTest`，避免 `org.gradle.parallel=true` 下两个模块在同一台模拟器并发跑测试），并上传 HTML + XML 测试报告。
 
-CI 在推送到 `main`/`master`、发起 Pull Request 或手动触发（`workflow_dispatch`）时运行。已有一次真实的 GitHub 托管运行以 `conclusion = success` 完成：
+CI 在推送到 `main`/`master`、发起 Pull Request 或手动触发（`workflow_dispatch`）时运行。已有一次真实的 GitHub 托管**串行**运行以 `conclusion = success` 完成：
 
-- **已核实的运行（提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`）**：[`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517)——创建于 `2026-12-26T04:58:58Z`，完成于 `2026-12-26T05:16:49Z`（全程约 17 分 51 秒）。
-  - `Build & JVM unit tests`：`success`（`04:59:03Z` → `05:01:20Z`）。下载并解析测试报告构件：**23/23 JVM 单元测试通过**（`glass-core` 19 项、`glass-compose` 4 项；0 失败、0 忽略）。
-  - `Instrumented tests (API 34 emulator)`：`success`（`05:01:37Z` → `05:16:48Z`，已启用 KVM，`disable-animations: true`）。下载并解析测试报告构件：**17/17 仪器测试通过**（`glass-compose` 10 项耗时 2m49.55s，`demo` 7 项耗时 9m4.72s；0 失败、0 跳过）。
-  - 构件已上传并验证可下载：`unit-test-reports`、`connected-test-reports`、`liquid-glass-demo-debug`（Demo debug APK，9,445,695 字节）。
-  - **该轮之后发现的并发问题**：第一版 workflow 在一条 Gradle 命令里跑两个模块的 `connectedDebugAndroidTest`，在 `org.gradle.parallel=true` 下两套测试在 `emulator-5554` 上重叠执行。第 1 次靠时间错开侥幸全过；第 2 次（`51902028997`）暴露了跨模块抢焦点干扰。现在 workflow 已改为两次串行 Gradle 调用——详见[性能与测试 7.3 节](docs/zh-CN/performance-and-testing.md#73-已核实的-github-actions-ci-运行与并发问题修复)。
+- **已核实的串行运行（提交 `b0ee39e23375062ca13f937c1f1097abe039f4f9`）**：[`Android CI` run 51904094601](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51904094601)——创建于 `2026-12-26T05:38:44Z`，完成于 `2026-12-26T05:54:49Z`（全程约 16 分 5 秒）。
+  - `Build & JVM unit tests`（id `160474087962`）：`success`（`05:38:51Z` → `05:39:44Z`）。下载并解析 `TEST-*.xml`：**23/23 JVM 单元测试通过**（`glass-core` 19 项、`glass-compose` 4 项；0 失败、0 错误、0 跳过）。
+  - `Instrumented tests (API 34 emulator)`（id `160474405929`）：`success`（`05:39:58Z` → `05:54:49Z`，已启用 KVM，`disable-animations: true`）。下载并解析 `TEST-*.xml`：**17/17 仪器测试通过**（`glass-compose` 10 项 JUnit 合计 `172.814 s`，`demo` 7 项 JUnit 合计 `547.324 s`；0 失败、0 错误、0 跳过）。
+  - **由 job 日志证明严格不重叠**：`glass-compose` 于 `05:42:14`–`05:45:07` 运行（`BUILD SUCCESSFUL in 3m 28s`）；`demo` 直到 `05:45:17` 才开始，于 `05:54:24` 完成（`BUILD SUCCESSFUL in 9m 16s`）。
+  - 公开 CI 徽章地址实测返回：`Android CI - passing`。
+- **更早两次运行（如实保留历史）**：第 1 次（`51899912517`，提交 `8b88903...`）也报告 `success`（23/23 JVM、17/17 仪器），但因 `org.gradle.parallel=true` 两模块在同一台模拟器重叠执行；第 2 次（`51902028997`，提交 `f75967b...`）正是这种跨模块干扰导致 1 项 `hasWindowFocus()` 超时失败。随后改为串行执行并在第 3 次运行验证通过。完整记录见：[性能与测试 7.3 节](docs/zh-CN/performance-and-testing.md#73-已核实的-github-actions-ci-运行与并发问题修复)。
 
-> 自引用说明：后续提交（包括记录上述结果的文档提交本身）都会按自身 commit SHA 触发一次新的 CI 运行。上方徽章与 [Actions 页面](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) 始终对应 `main` 上最新提交的运行状态。
+> 自引用说明：后续提交（包括记录第 3 次运行结果的文档提交本身）都会按自身 commit SHA 触发一次新的 CI 运行。上方徽章与 [Actions 页面](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) 始终对应 `main` 上最新提交的运行状态。
 
 ---
 
