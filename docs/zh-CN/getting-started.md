@@ -35,10 +35,12 @@
    adb install -r demo/build/outputs/apk/debug/demo-debug.apk
    adb shell am start -n io.github.androidliquidglass.demo/.MainActivity
    ```
-5. **在连接的 API 34+ 设备/模拟器上运行仪器测试**：
+5. **在连接的 API 34+ 设备/模拟器上运行仪器测试**（请串行执行——不要在单台设备上用一条并行 Gradle 命令同时跑两个模块）：
    ```bash
-   ./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest
+   ./gradlew :glass-compose:connectedDebugAndroidTest
+   ./gradlew :demo:connectedDebugAndroidTest
    ```
+   由于 `gradle.properties` 设置了 `org.gradle.parallel=true`，把两个任务写进同一条 `./gradlew` 会让两套测试在同一台模拟器上并发跑（互相抢窗口、抢焦点、干扰触摸）。请使用上面两条独立命令，或加 `--no-parallel`。
    也可以用 `am instrument` 单独运行某个测试类：
    ```bash
    adb shell am instrument -w -r \

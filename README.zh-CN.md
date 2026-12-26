@@ -131,8 +131,11 @@ Demo 中值得体验的操作：
 
 ### 5.3 在 API 34+ 真机或模拟器上运行仪器测试
 
+在单台连接设备上请**串行**运行两个模块（不要在 `org.gradle.parallel=true` 时用一条 Gradle 命令同时传两个 `connectedDebugAndroidTest` 任务——它们会在同一台模拟器上并发执行、互相抢窗口焦点并干扰触摸与计时测试）：
+
 ```bash
-./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest
+./gradlew :glass-compose:connectedDebugAndroidTest
+./gradlew :demo:connectedDebugAndroidTest
 ```
 
 或直接逐个类执行：
@@ -145,6 +148,8 @@ adb shell am instrument -w -r -e class io.github.androidliquidglass.compose.Glas
 adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.DemoAppInstrumentedTest \
   io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.DemoShowcaseEvidenceInstrumentedTest \
+  io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.PerfWindowsInstrumentedTest \
   io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
@@ -514,7 +519,7 @@ val report = ViewSamplingInspector.inspect(activity.window.decorView)
 
 `.github/workflows/android-ci.yml` 定义了两个任务：
 - `build-and-unit-test`（ubuntu-latest，JDK 21）：运行 JVM 单元测试，构建 `:glass-core`/`:glass-compose` release AAR 与 `:demo` debug APK，上传测试报告与 Demo APK 构件。
-- `instrumented-tests-android-14`（依赖前一任务通过）：通过 `reactivecircus/android-emulator-runner@v2` 在 KVM 加速的 API 34 `google_apis` x86_64 模拟器上以 `swiftshader_indirect` 和 `disable-animations: true` 运行（注意：`animator_duration_scale = 0` 也会通过 `rememberSystemReduceMotion()` 触发系统减少动态分支），执行库和 Demo 的 `connectedDebugAndroidTest` 并上传测试报告。
+- `instrumented-tests-android-14`（依赖前一任务通过）：通过 `reactivecircus/android-emulator-runner@v2` 在 KVM 加速的 API 34 `google_apis` x86_64 模拟器上以 `swiftshader_indirect` 和 `disable-animations: true` 运行（注意：`animator_duration_scale = 0` 也会通过 `rememberSystemReduceMotion()` 触发系统减少动态分支），用**两次串行**的 `./gradlew` 调用（先 `:glass-compose:connectedDebugAndroidTest`，再 `:demo:connectedDebugAndroidTest`，避免 `org.gradle.parallel=true` 下两个模块在同一台模拟器并发跑测试），并上传 HTML + XML 测试报告。
 
 CI 在推送到 `main`/`master`、发起 Pull Request 或手动触发（`workflow_dispatch`）时运行。已有一次真实的 GitHub 托管运行以 `conclusion = success` 完成：
 
@@ -522,6 +527,7 @@ CI 在推送到 `main`/`master`、发起 Pull Request 或手动触发（`workflo
   - `Build & JVM unit tests`：`success`（`04:59:03Z` → `05:01:20Z`）。下载并解析测试报告构件：**23/23 JVM 单元测试通过**（`glass-core` 19 项、`glass-compose` 4 项；0 失败、0 忽略）。
   - `Instrumented tests (API 34 emulator)`：`success`（`05:01:37Z` → `05:16:48Z`，已启用 KVM，`disable-animations: true`）。下载并解析测试报告构件：**17/17 仪器测试通过**（`glass-compose` 10 项耗时 2m49.55s，`demo` 7 项耗时 9m4.72s；0 失败、0 跳过）。
   - 构件已上传并验证可下载：`unit-test-reports`、`connected-test-reports`、`liquid-glass-demo-debug`（Demo debug APK，9,445,695 字节）。
+  - **该轮之后发现的并发问题**：第一版 workflow 在一条 Gradle 命令里跑两个模块的 `connectedDebugAndroidTest`，在 `org.gradle.parallel=true` 下两套测试在 `emulator-5554` 上重叠执行。第 1 次靠时间错开侥幸全过；第 2 次（`51902028997`）暴露了跨模块抢焦点干扰。现在 workflow 已改为两次串行 Gradle 调用——详见[性能与测试 7.3 节](docs/zh-CN/performance-and-testing.md#73-已核实的-github-actions-ci-运行与并发问题修复)。
 
 > 自引用说明：后续提交（包括记录上述结果的文档提交本身）都会按自身 commit SHA 触发一次新的 CI 运行。上方徽章与 [Actions 页面](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) 始终对应 `main` 上最新提交的运行状态。
 

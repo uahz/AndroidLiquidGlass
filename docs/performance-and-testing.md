@@ -9,7 +9,7 @@
 2. **This environment has NO CPU virtualization acceleration and NO hardware GPU.** The emulator runs under **TCG** (`-accel off`, pure software x86_64 instruction emulation on the host) and **SwiftShader** (`-gpu swiftshader_indirect`, software graphics rendering). AGSL `RenderEffect` shaders and blur passes execute on **software rasterization**, not a hardware GPU.
 3. **Consequently, frame durations, jank rates, and 2–3-frame-per-10-second idle throughput below reflect software emulation load and are orders of magnitude slower than an Android 14 phone with a real GPU.** They must **never** be used to claim frame rates, smoothness, or hardware performance of this library.
 4. **Physical-device performance is UNMEASURED (未测量).** No physical Android 14+ phone/tablet was attached to this environment. No real-hardware JankStats, FPS, or hardware GPU frame-time results exist yet.
-5. **GitHub Actions CI has been run and passed on GitHub-hosted runners.** Repository: [`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass) (public, MIT). First verified run: [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517) for commit `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` — both jobs `success`, **23/23 JVM unit tests** and **17/17 instrumented tests** verified by downloading and parsing the uploaded HTML report artifacts (details in Section 7.3). Later commits trigger fresh runs of their own; check the Actions tab for the run matching the exact commit you are inspecting.
+5. **GitHub Actions CI has been run on GitHub-hosted runners — including one passed run and one failure that exposed a CI concurrency bug (now fixed).** Repository: [`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass) (public, MIT). Run 1 (`51899912517`, commit `8b88903...`) was `success` (23/23 JVM + 17/17 instrumented), but we later proved its two modules' instrumented suites ran **concurrently on the same emulator** due to `org.gradle.parallel=true`. Run 2 (`51902028997`, commit `f75967b...`) failed 1 of 17 instrumented tests from that exact cross-module focus interference. The workflow and docs were then fixed to run the two modules in two sequential Gradle invocations (Section 7.3). Check the [Actions tab](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) for the run matching the exact commit SHA you inspect.
 
 ---
 
@@ -313,9 +313,11 @@ Consequences when system animator scale is `0`:
   - Compose `Animatable` springs run at zero duration scale (snap/settle immediately, which generally makes `waitUntil` assertions on settled positions faster and less flaky).
   - Tab Bar drag assertions (`tapAndHorizontalDrag_...`) check `effectivePositionInSlots` *during* finger-down drag scrubbing, which is driven directly by pointer position rather than spring animation — designed to remain valid under reduce motion.
   - Backdrop ambient animation is paused under system reduce motion (`reduceMotion` accessibility contract is honored, which is itself required behavior). Tests that check pixel changes from refraction do so by moving glass to a new backdrop region (pixel MAE from relocation), not by requiring background animation — e.g., `draggableCapsule_...` and `captureShowcaseLightDarkAndDraggableCapsule` compare pixels at the relocated position.
-- **Verified on GitHub Actions (run 51899912517, commit `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`)**: the CI emulator ran with `disable-animations: true` (`animator_duration_scale = 0`) on a GitHub-hosted KVM-enabled runner and **all 17 instrumented tests passed**, including the 16 functional tests and `PerfWindowsInstrumentedTest`. Local JVM (23/23) and local TCG instrumented (17/17 on scale `1`) results remain recorded separately above.
+- **GitHub Actions runs recorded so far** ran on GitHub-hosted KVM-enabled runners with `disable-animations: true` (`animator_duration_scale = 0`). Run 1 passed 17/17 and Run 2 passed 16/17 instrumented tests — see Section 7.3 for both runs, the concurrency root cause found in Run 2, and the sequential-execution fix. Test assertions were **not** weakened. Local JVM (23/23) and local TCG instrumented (17/17 on scale `1`, run per-class via separate `am instrument` invocations) results remain recorded separately above.
 
-### 7.3 Verified GitHub Actions CI run (real records)
+### 7.3 Verified GitHub Actions CI runs and concurrency fix
+
+#### Run 1 — `51899912517` (passed, but overlapped modules on one emulator)
 
 | Item | Real value |
 | --- | --- |
@@ -325,7 +327,7 @@ Consequences when system animator scale is `0`:
 | Run wall timestamps | created `2026-12-26T04:58:58Z`, completed/updated `2026-12-26T05:16:49Z` |
 | Overall conclusion | `status = completed`, `conclusion = success` |
 | Job 1: `Build & JVM unit tests` (id `160460748210`) | `success`, `2026-12-26T04:59:03Z` → `2026-12-26T05:01:20Z`; Gradle build + unit test step `04:59:07Z` → `05:00:58Z` |
-| Job 2: `Instrumented tests (API 34 emulator)` (id `160461551468`) | `success`, `2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`; connected-test step `05:01:45Z` → ~`05:16:30Z` (includes emulator install/boot) |
+| Job 2: `Instrumented tests (API 34 emulator)` (id `160461551468`) | `success`, `2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`; connected-test step `05:01:45Z` → ~`05:16:30Z` |
 
 Counts below were read by downloading the run's uploaded HTML report artifacts (`unit-test-reports` id `17893241486`, `connected-test-reports` id `17894440282`) via the GitHub API and parsing each report's `index.html` and per-class rows — not inferred from green badges:
 
@@ -335,9 +337,54 @@ Counts below were read by downloading the run's uploaded HTML report artifacts (
 | `glass-compose` JVM (`testDebugUnitTest`) | `GlassFloatingTabBarDefaultsTest` 4 | 4 | 0 | 0 | 0.029 s |
 | `glass-compose` instrumented (`connectedDebugAndroidTest`) | `GlassFloatingTabBarInstrumentedTest` 4 (1m11.96s), `GlassRefractionAndComponentsInstrumentedTest` 6 (1m37.59s) | 10 | 0 | 0 | 2m49.55s |
 | `demo` instrumented (`connectedDebugAndroidTest`) | `DemoAppInstrumentedTest` 4 (2m56.00s), `DemoShowcaseEvidenceInstrumentedTest` 2 (5m9.94s), `PerfWindowsInstrumentedTest` 1 (58.781s) | 7 | 0 | 0 | 9m4.72s |
-| **Total verified on GitHub CI** | 4 JVM classes + 5 instrumented classes | **23 JVM + 17 instrumented** | **0** | **0** | — |
+| **Total in Run 1** | 4 JVM classes + 5 instrumented classes | **23 JVM + 17 instrumented** | **0** | **0** | — |
 
-Artifacts also uploaded on this run: `unit-test-reports` (16,684 bytes zip), `connected-test-reports` (15,696 bytes zip), and `liquid-glass-demo-debug` (`demo-debug.apk`, 9,445,695 bytes zip size). Subsequent commits (e.g., docs recording these results and adding `test-results` XML paths to artifact uploads) have their own CI runs; always match the run's `head_sha` to the commit you are evaluating.
+Artifacts uploaded on Run 1: `unit-test-reports` (16,684 bytes zip), `connected-test-reports` (15,696 bytes zip), `liquid-glass-demo-debug` (demo debug APK, 9,445,695 bytes zip size).
+
+> **Important caveat on Run 1 timings**: its two instrumented tasks ran **concurrently** on `emulator-5554` (proven by log timestamps in Run 2's identical script structure), so the per-suite durations above are from overlapping executions and must **not** be cited as isolated benchmark timings. Its pass counts (23/23 JVM, 17/17 instrumented) are real reported results.
+
+#### Run 2 — `51902028997` (failed 1 test — exposed CI parallel execution on one emulator)
+
+| Item | Real value |
+| --- | --- |
+| Run | [`Android CI` run 51902028997](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51902028997) (`event = push`) |
+| Commit SHA | `f75967b5404e5a18173a194feb1b6d95c276ea8e` (docs recording Run 1 + adding XML test-result paths to artifacts; **zero** library/test code changes vs. Run 1) |
+| Run wall timestamps | started jobs `2026-12-26T05:18:59Z`, completed `2026-12-26T05:35:22Z` (~16 min) |
+| Overall conclusion | `status = completed`, `conclusion = failure` |
+| Job 1: `Build & JVM unit tests` (id `160467487336`) | `success`, `05:18:59Z` → `05:19:45Z`. From uploaded XML reports: **23/23 passed**, 0 failures/errors/skipped (`glass-core` 19, `glass-compose` 4) |
+| Job 2: `Instrumented tests (API 34 emulator)` (id `160467771537`) | `failure`, `05:20:03Z` → `05:34:51Z`; connected-test step failed `05:20:17Z` → `05:34:42Z`; test report upload step still `success` |
+
+From the XML reports in artifact `connected-test-reports` (id `17895130584`, 513,205 bytes zip) and `unit-test-reports` (id `17893873046`, 22,693 bytes zip):
+
+| Suite | Passed | Failed | Failure detail |
+| --- | --- | --- | --- |
+| JVM unit tests (4 XML files) | 23/23 | 0 | none |
+| `glass-compose` instrumented (`GlassFloatingTabBarInstrumentedTest` 4 + `GlassRefractionAndComponentsInstrumentedTest` 6) | 9/10 | 1 | `GlassFloatingTabBarInstrumentedTest#tapAndHorizontalDrag_moveLensContinuously_andUpdateSelectionAndSemantics` (`time=16.384 s`): `androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms` at `GlassFloatingTabBarInstrumentedTest.kt:248` — `waitUntil { composeRule.activity.hasWindowFocus() }` |
+| `demo` instrumented (3 classes: `DemoAppInstrumentedTest` 4, `DemoShowcaseEvidenceInstrumentedTest` 2, `PerfWindowsInstrumentedTest` 1) | 7/7 | 0 | none |
+
+In that failed test, `performClick` on tab 2 (`selectedIndex == 2`) and the lens settle check (`abs(indicatorPositionInSlots - 2f) < 0.05f`) **both passed** before line 248 — semantics clicks and `Animatable` frames do not require OS window focus. Only the raw touch-injection pre-check (`hasWindowFocus()`) failed, while the very next test (`touchesOutsideCapsule_...`, 2.593 s, real touch clicks) passed.
+
+#### Root cause (proven by CI job log timestamps, not speculation)
+
+`gradle.properties` sets **`org.gradle.parallel=true`**, and the Run 1/Run 2 workflow used one command:
+`./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest --stacktrace`
+
+Downloaded job `160467771537` log lines show both tasks running at the **same time** on the **same** `emulator-5554`:
+- `:glass-compose:connectedDebugAndroidTest` started at `05:22:25` ("Starting 10 tests") and finished at `05:25:30` (`Finished 10 tests`).
+- `:demo:connectedDebugAndroidTest` started at `05:22:43` — **while `glass-compose` was still running** — and its first test (`draggableCapsule_...`, 49.403 s) ran from ~`05:22:43` to ~`05:23:32`, overlapping `glass-compose` test 3 (`05:23:30`–`05:23:47`).
+
+Both test apps were installing packages, launching activities, injecting touches and running `PixelCopy` simultaneously on one foreground screen. `demo`'s activities took the foreground and stole window focus from `glass-compose`'s activity during the `hasWindowFocus()` check — and similarly could perturb `PerfWindowsInstrumentedTest` or pixel captures in both modules. Run 1 simply got lucky with relative timing.
+
+#### Fix applied (no test assertions weakened)
+
+1. `.github/workflows/android-ci.yml` now runs **two separate sequential Gradle invocations** inside the emulator-runner `script` block:
+   ```sh
+   ./gradlew :glass-compose:connectedDebugAndroidTest --stacktrace
+   ./gradlew :demo:connectedDebugAndroidTest --stacktrace
+   ```
+   Process-level separation guarantees the first suite completely finishes and releases `emulator-5554` before the second starts, regardless of `org.gradle.parallel=true`.
+2. `README.md`, `README.zh-CN.md`, `docs/getting-started.md`, and `docs/zh-CN/getting-started.md` were corrected to instruct sequential execution (or `--no-parallel`) on a single device, and to list `PerfWindowsInstrumentedTest` in per-class `am instrument` commands.
+3. Local functional results reported earlier in this document were already collected via separate per-class `am instrument` runs on an idle emulator (`animator_duration_scale = 1`), so they were never subject to cross-module overlap. Also note: CI runs with `animator_duration_scale = 0` and SwiftShader software GPU, so CI timing is never used for hardware performance claims.
 
 ---
 

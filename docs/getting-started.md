@@ -35,10 +35,12 @@
    adb install -r demo/build/outputs/apk/debug/demo-debug.apk
    adb shell am start -n io.github.androidliquidglass.demo/.MainActivity
    ```
-5. **Run instrumented tests on a connected API 34+ device/emulator**:
+5. **Run instrumented tests on a connected API 34+ device/emulator** (sequentially — never combine both modules in one parallel Gradle invocation on a single device):
    ```bash
-   ./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest
+   ./gradlew :glass-compose:connectedDebugAndroidTest
+   ./gradlew :demo:connectedDebugAndroidTest
    ```
+   Because `gradle.properties` sets `org.gradle.parallel=true`, putting both tasks in one `./gradlew` command runs their tests concurrently on the same emulator (competing windows, stolen focus and touch interference). Use two separate invocations as above, or `--no-parallel`.
    Or run individual classes directly with `am instrument`:
    ```bash
    adb shell am instrument -w -r \

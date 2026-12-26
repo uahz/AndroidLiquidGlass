@@ -131,8 +131,11 @@ Demo controls to try:
 
 ### 5.3 Run instrumented tests on a connected API 34+ device/emulator
 
+Run the two modules **sequentially** on a single device (never pass both `connectedDebugAndroidTest` tasks to one Gradle invocation while `org.gradle.parallel=true` — they would run concurrently on the same emulator, stealing window focus and corrupting touch/timing tests):
+
 ```bash
-./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest
+./gradlew :glass-compose:connectedDebugAndroidTest
+./gradlew :demo:connectedDebugAndroidTest
 ```
 
 Or run each class directly:
@@ -145,6 +148,8 @@ adb shell am instrument -w -r -e class io.github.androidliquidglass.compose.Glas
 adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.DemoAppInstrumentedTest \
   io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.DemoShowcaseEvidenceInstrumentedTest \
+  io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -r -e class io.github.androidliquidglass.demo.PerfWindowsInstrumentedTest \
   io.github.androidliquidglass.demo.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
@@ -514,7 +519,7 @@ Latest locally verified run counts, logs, emulator settings, and CI status: [Per
 
 `.github/workflows/android-ci.yml` defines:
 - `build-and-unit-test` (ubuntu-latest, JDK 21): runs JVM unit tests, builds `:glass-core`/`:glass-compose` release AARs and `:demo` debug APK, uploads test reports and demo APK artifacts.
-- `instrumented-tests-android-14` (needs unit tests): KVM-enabled API 34 `google_apis` x86_64 emulator via `reactivecircus/android-emulator-runner@v2` with `swiftshader_indirect` and `disable-animations: true` (note: `animator_duration_scale = 0` also triggers system reduce-motion path via `rememberSystemReduceMotion()`), running `connectedDebugAndroidTest` for both library and demo and uploading test reports.
+- `instrumented-tests-android-14` (needs unit tests): KVM-enabled API 34 `google_apis` x86_64 emulator via `reactivecircus/android-emulator-runner@v2` with `swiftshader_indirect` and `disable-animations: true` (note: `animator_duration_scale = 0` also triggers system reduce-motion path via `rememberSystemReduceMotion()`), running **two sequential** `./gradlew` invocations (`:glass-compose:connectedDebugAndroidTest` then `:demo:connectedDebugAndroidTest`, so the two modules never run tests concurrently on the same emulator despite `org.gradle.parallel=true`) and uploading HTML + XML test reports.
 
 CI runs on pushes to `main`/`master`, pull requests, and manual dispatch (`workflow_dispatch`). A real GitHub-hosted run has completed with `conclusion = success`:
 
@@ -522,6 +527,7 @@ CI runs on pushes to `main`/`master`, pull requests, and manual dispatch (`workf
   - `Build & JVM unit tests`: `success` (`04:59:03Z` → `05:01:20Z`). Test report artifact parsed: **23/23 JVM unit tests passed** (`glass-core` 19, `glass-compose` 4; 0 failures, 0 ignored).
   - `Instrumented tests (API 34 emulator)`: `success` (`05:01:37Z` → `05:16:48Z`, KVM enabled, `disable-animations: true`). Test report artifact parsed: **17/17 instrumented tests passed** (`glass-compose` 10 in 2m49.55s, `demo` 7 in 9m4.72s; 0 failures, 0 skipped).
   - Artifacts uploaded and verified downloadable: `unit-test-reports`, `connected-test-reports`, `liquid-glass-demo-debug` (demo debug APK, 9,445,695 bytes).
+  - **Concurrency caveat discovered after this run**: this first workflow version ran both modules' `connectedDebugAndroidTest` in one Gradle command with `org.gradle.parallel=true`, so they overlapped on `emulator-5554`. Run 1 passed by timing luck; run 2 (`51902028997`) exposed cross-module focus interference. The workflow now runs the two modules in two sequential Gradle invocations — see [Performance and Testing, Section 7.3](docs/performance-and-testing.md#73-verified-github-actions-ci-runs-and-concurrency-fix).
 
 > Self-reference note: later commits (including the docs commit that records the run above) trigger a new CI run for their own commit SHA. The badge above and the [Actions tab](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) always show the run for the latest commit on `main`.
 

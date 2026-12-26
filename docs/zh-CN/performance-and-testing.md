@@ -9,7 +9,7 @@
 2. **当前环境没有 CPU 虚拟化加速，也没有硬件 GPU**：模拟器运行在 **TCG**（`-accel off`，宿主机纯软件模拟执行 x86_64 指令）与 **SwiftShader**（`-gpu swiftshader_indirect`，软件图形渲染）之上。AGSL `RenderEffect` 着色器与模糊阶段都在**软件光栅化**上执行，而不是硬件 GPU。
 3. **因此下文中的帧耗时、卡顿率以及 10 秒空闲窗口仅 2–3 帧的吞吐，反映的是纯软件模拟负载，比真实带硬件 GPU 的 Android 14 手机慢几个数量级。** 绝不能拿这些数字宣传本库的帧率、流畅度或真机硬件性能。
 4. **真机性能为未测量（UNMEASURED / 未测量）。** 当前环境未接入任何 Android 14+ 真机手机/平板，不存在任何真机 JankStats、FPS 或硬件 GPU 帧耗时实测数据。
-5. **GitHub Actions CI 已在 GitHub 托管 runner 上真实运行并通过。** 仓库地址：[`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass)（公开，MIT）。首次已核实运行：提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87` 对应的 [`Android CI` run 51899912517](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51899912517)——两个 job 均为 `success`，通过下载并解析上传的 HTML 测试报告构件核实 **23/23 JVM 单元测试**与 **17/17 仪器测试**全部通过（详见 7.3 节）。后续提交会各自触发新的 CI 运行；查看最新或特定提交的 CI 结果请以 Actions 页面中对应 commit SHA 的运行记录为准。
+5. **GitHub Actions CI 已在 GitHub 托管 runner 上真实运行过——包含一次通过、以及一次暴露了 CI 并发配置缺陷的失败（现已修复）。** 仓库地址：[`https://github.com/uahz/AndroidLiquidGlass`](https://github.com/uahz/AndroidLiquidGlass)（公开，MIT）。第 1 次运行（`51899912517`，提交 `8b88903...`）为 `success`（23/23 JVM + 17/17 仪器测试），但事后核实其两个模块的仪器测试因 `org.gradle.parallel=true` 在同一台模拟器上**并发重叠执行**。第 2 次运行（`51902028997`，提交 `f75967b...`）正因这种跨模块焦点干扰挂了 1 项仪器测试。随后已将 workflow 和文档改为两次独立串行的 Gradle 调用（见 7.3 节）。查看最新或特定提交的 CI 结果，请以 [Actions 页面](https://github.com/uahz/AndroidLiquidGlass/actions/workflows/android-ci.yml) 中对应 commit SHA 的运行记录为准。
 
 ---
 
@@ -313,9 +313,11 @@ adb shell am instrument -w -r \
   - Compose `Animatable` 弹簧按零时长缩放（立即吸附/落定，一般会让 `waitUntil` 对稳定位置的断言更快、更不易抖动超时）。
   - Tab Bar 拖动断言（`tapAndHorizontalDrag_...`）检查的是手指按住拖动**过程中**的 `effectivePositionInSlots`，由指针位置直接驱动而非弹簧动画驱动——设计上在减少动态开启时依然成立。
   - 系统减少动态开启时背景环境动画暂停（这本身就是要遵守的无障碍契约）。检查折射像素变化的测试依靠把玻璃移到新背景区域（位置移动带来的 MAE 变化），而不是依赖背景动画——例如 `draggableCapsule_...` 和 `captureShowcaseLightDarkAndDraggableCapsule` 比较的是移动后新位置的像素。
-- **已在 GitHub Actions 真实跑通验证（run 51899912517，提交 `8b88903b6168dbf8643e1e5c4f3c70b230b0df87`）**：CI 模拟器在 GitHub 托管的启用 KVM 的 runner 上以 `disable-animations: true`（`animator_duration_scale = 0`）运行，**全部 17 项仪器测试通过**（包含 16 项功能测试与 `PerfWindowsInstrumentedTest`）。本地 JVM（23/23）与本地 TCG 仪器测试（`scale = 1` 下 17/17）结果仍单独记录于上文。
+- **目前记录的 GitHub Actions 运行**都在 GitHub 托管的启用 KVM 的 runner 上以 `disable-animations: true`（`animator_duration_scale = 0`）执行：第 1 次 17/17 通过，第 2 次 16/17 通过。两次结果、第 2 次定位到的并发根因以及串行修复见 7.3 节。**没有放宽任何测试断言**。上文本地 JVM（23/23）与本地 TCG 仪器测试（`scale = 1`、通过逐类独立 `am instrument` 串行执行得到 17/17）结果不受影响，单独记录于上文。
 
-### 7.3 已核实的 GitHub Actions CI 运行（真实记录）
+### 7.3 已核实的 GitHub Actions CI 运行与并发问题修复
+
+#### 第 1 次运行 —— `51899912517`（通过，但两个模块在同一台模拟器上重叠执行）
 
 | 项目 | 真实值 |
 | --- | --- |
@@ -325,7 +327,7 @@ adb shell am instrument -w -r \
 | 运行墙钟时间 | 创建于 `2026-12-26T04:58:58Z`，完成/更新于 `2026-12-26T05:16:49Z` |
 | 总体结论 | `status = completed`，`conclusion = success` |
 | Job 1：`Build & JVM unit tests`（id `160460748210`） | `success`，`2026-12-26T04:59:03Z` → `2026-12-26T05:01:20Z`；Gradle 构建 + 单测步骤 `04:59:07Z` → `05:00:58Z` |
-| Job 2：`Instrumented tests (API 34 emulator)`（id `160461551468`） | `success`，`2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`；连接测试步骤 `05:01:45Z` → 约 `05:16:30Z`（含模拟器安装与启动） |
+| Job 2：`Instrumented tests (API 34 emulator)`（id `160461551468`） | `success`，`2026-12-26T05:01:37Z` → `2026-12-26T05:16:48Z`；连接测试步骤 `05:01:45Z` → 约 `05:16:30Z` |
 
 下表数字来自通过 GitHub API 实际下载本次运行的 HTML 测试报告构件（`unit-test-reports` id `17893241486`、`connected-test-reports` id `17894440282`）并解析其中的 `index.html` 与分类行，**不是**仅凭 job 绿灯推断：
 
@@ -335,9 +337,54 @@ adb shell am instrument -w -r \
 | `glass-compose` JVM（`testDebugUnitTest`） | `GlassFloatingTabBarDefaultsTest` 4 | 4 | 0 | 0 | 0.029 s |
 | `glass-compose` 仪器测试（`connectedDebugAndroidTest`） | `GlassFloatingTabBarInstrumentedTest` 4（1m11.96s）、`GlassRefractionAndComponentsInstrumentedTest` 6（1m37.59s） | 10 | 0 | 0 | 2m49.55s |
 | `demo` 仪器测试（`connectedDebugAndroidTest`） | `DemoAppInstrumentedTest` 4（2m56.00s）、`DemoShowcaseEvidenceInstrumentedTest` 2（5m9.94s）、`PerfWindowsInstrumentedTest` 1（58.781s） | 7 | 0 | 0 | 9m4.72s |
-| **GitHub CI 已核实合计** | 4 个 JVM 测试类 + 5 个仪器测试类 | **23 JVM + 17 仪器** | **0** | **0** | — |
+| **第 1 次运行合计** | 4 个 JVM 测试类 + 5 个仪器测试类 | **23 JVM + 17 仪器** | **0** | **0** | — |
 
-本次运行同时上传的构件：`unit-test-reports`（zip 16,684 字节）、`connected-test-reports`（zip 15,696 字节）、`liquid-glass-demo-debug`（Demo debug APK，zip 9,445,695 字节）。后续提交（例如记录上述结果的文档与把 `test-results` XML 路径加入构件归档的改动）会有各自独立的 CI 运行；评估某个提交时请务必核对运行记录的 `head_sha` 与该提交一致。
+第 1 次上传的构件：`unit-test-reports`（zip 16,684 字节）、`connected-test-reports`（zip 15,696 字节）、`liquid-glass-demo-debug`（Demo debug APK，zip 9,445,695 字节）。
+
+> **第 1 次运行耗时数据的限制**：其两个模块的仪器任务在 `emulator-5554` 上**并发重叠执行**（与第 2 次相同的脚本结构，日志时间戳证实了重叠），因此上表中的套件耗时来自重叠执行，**不能**当作隔离基准耗时引用。其通过数（23/23 JVM、17/17 仪器）是真实上报结果。
+
+#### 第 2 次运行 —— `51902028997`（失败 1 项——暴露了 CI 在单模拟器上并行执行模块测试的问题）
+
+| 项目 | 真实值 |
+| --- | --- |
+| 运行记录 | [`Android CI` run 51902028997](https://github.com/uahz/AndroidLiquidGlass/actions/runs/51902028997)（`event = push`） |
+| Commit SHA | `f75967b5404e5a18173a194feb1b6d95c276ea8e`（仅更新记录第 1 次结果的文档并把 XML 测试结果路径加入构件归档；相对第 1 次**没有任何**库或测试代码改动） |
+| 运行墙钟时间 | Job 最早开始 `2026-12-26T05:18:59Z`，完成于 `2026-12-26T05:35:22Z`（约 16 分钟） |
+| 总体结论 | `status = completed`，`conclusion = failure` |
+| Job 1：`Build & JVM unit tests`（id `160467487336`） | `success`，`05:18:59Z` → `05:19:45Z`。下载的 XML 报告显示 **23/23 通过**，0 失败/错误/跳过（`glass-core` 19、`glass-compose` 4） |
+| Job 2：`Instrumented tests (API 34 emulator)`（id `160467771537`） | `failure`，`05:20:03Z` → `05:34:51Z`；连接测试步骤 `05:20:17Z` → `05:34:42Z` 失败；测试报告上传步骤仍为 `success` |
+
+数据来自构件 `connected-test-reports`（id `17895130584`，zip 513,205 字节）和 `unit-test-reports`（id `17893873046`，zip 22,693 字节）中的 XML 报告：
+
+| 套件 | 通过数 | 失败数 | 失败详情 |
+| --- | --- | --- | --- |
+| JVM 单元测试（4 个 XML 文件） | 23/23 | 0 | 无 |
+| `glass-compose` 仪器测试（`GlassFloatingTabBarInstrumentedTest` 4 项 + `GlassRefractionAndComponentsInstrumentedTest` 6 项） | 9/10 | 1 | `GlassFloatingTabBarInstrumentedTest#tapAndHorizontalDrag_moveLensContinuously_andUpdateSelectionAndSemantics`（`time=16.384 s`）：`androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms`，位于 `GlassFloatingTabBarInstrumentedTest.kt:248` —— `waitUntil { composeRule.activity.hasWindowFocus() }` |
+| `demo` 仪器测试（3 个类：`DemoAppInstrumentedTest` 4、`DemoShowcaseEvidenceInstrumentedTest` 2、`PerfWindowsInstrumentedTest` 1） | 7/7 | 0 | 无 |
+
+在该失败用例中，点击 tab 2（`selectedIndex == 2`）与透镜落定检查（`abs(indicatorPositionInSlots - 2f) < 0.05f`）都在第 248 行**之前就已通过**——语义点击与 `Animatable` 帧推进不需要操作系统窗口焦点。只有注入原始触摸事件前的预检（`hasWindowFocus()`）失败，而紧接着下一个测试（`touchesOutsideCapsule_...`，耗时 2.593 s，使用真实触摸点击）立即通过。
+
+#### 根因（由 CI job 日志时间戳证实，非推测）
+
+`gradle.properties` 中设置了 **`org.gradle.parallel=true`**，而第 1、2 次的 workflow 用的是单条命令：
+`./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest --stacktrace`
+
+下载的 job `160467771537` 日志明确显示两个任务在**同一时刻**运行于**同一台** `emulator-5554` 上：
+- `:glass-compose:connectedDebugAndroidTest` 于 `05:22:25` 开始（"Starting 10 tests"），`05:25:30` 才结束（`Finished 10 tests`）。
+- `:demo:connectedDebugAndroidTest` 于 `05:22:43` 开始——**此时 `glass-compose` 还在运行中**——它的第 1 个测试（`draggableCapsule_...`，49.403 s）约在 `05:22:43` 到 `05:23:32` 间运行，正好覆盖 `glass-compose` 的第 3 个测试（`05:23:30`–`05:23:47`）。
+
+两个测试 App 同时在同一块前台屏幕上安装包、启动 Activity、注入触摸、做 `PixelCopy`。`demo` 的 Activity 抢到了前台，在 `glass-compose` 检查 `hasWindowFocus()` 时把窗口焦点夺走——同理也会干扰两个模块的 `PerfWindowsInstrumentedTest` 计时或像素截图。第 1 次只是相对时序恰好错开而侥幸全过。
+
+#### 已实施的修复（不放宽任何测试断言）
+
+1. `.github/workflows/android-ci.yml` 在模拟器 runner 的 `script` 块中改为**两次独立串行的 Gradle 调用**：
+   ```sh
+   ./gradlew :glass-compose:connectedDebugAndroidTest --stacktrace
+   ./gradlew :demo:connectedDebugAndroidTest --stacktrace
+   ```
+   进程级隔离保证第一套测试完全结束并释放 `emulator-5554` 后，第二套才开始，不受 `org.gradle.parallel=true` 影响。
+2. `README.md`、`README.zh-CN.md`、`docs/getting-started.md`、`docs/zh-CN/getting-started.md` 已改为指导串行执行（或加 `--no-parallel`），并在逐类 `am instrument` 命令中补齐 `PerfWindowsInstrumentedTest`。
+3. 本文上文报告的本地功能测试本来就通过逐类独立 `am instrument` 在空闲模拟器（`animator_duration_scale = 1`）上串行采集，从未存在跨模块重叠。另请注意：CI 使用 `animator_duration_scale = 0` 且是 SwiftShader 软件 GPU，CI 的耗时永远不用于硬件性能宣传。
 
 ---
 

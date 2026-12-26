@@ -88,7 +88,9 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot
           disable-animations: true
-          script: ./gradlew :glass-compose:connectedDebugAndroidTest :demo:connectedDebugAndroidTest --stacktrace
+          script: |
+            ./gradlew :glass-compose:connectedDebugAndroidTest --stacktrace
+            ./gradlew :demo:connectedDebugAndroidTest --stacktrace
 
       - name: Upload connected test results
         if: always()
