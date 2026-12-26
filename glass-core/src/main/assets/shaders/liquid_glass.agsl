@@ -1,0 +1,163 @@
+// AndroidLiquidGlass - AGSL Liquid Glass shader (Android 14+, API 34+)
+// Input: `backdrop` child shader supplied by RenderEffect (backdrop content translated into local layer space).
+// Coordinates: top-left origin pixel coordinates (AGSL canvas/RenderNode local space).
+// Output: premultiplied half4 RGBA (AGSL main return convention).
+
+uniform shader backdrop;
+
+uniform float2 uSize;              // Unpadded body size in px
+uniform float uRadius;             // Body corner radius in px
+uniform float uPad;                // Padding added around body inside the render layer (px)
+
+uniform float uRefraction;         // Peak edge refraction offset in px
+uniform float uLensDepth;          // Distance from rim over which lens bending decays (px)
+uniform float uDispersion;         // Chromatic dispersion offset in px
+
+uniform float uHighlight;          // Specular rim + dynamic sheen intensity
+uniform float uInnerShadow;        // Inner rim shadow strength
+uniform float uOuterShadow;        // Outer drop shadow strength
+uniform float4 uTint;              // Straight RGB + alpha tint
+uniform float4 uHighlightColor;    // Straight RGB + intensity scale for specular light
+
+uniform float uAdaptive;           // Background luminance adaptation strength (0..1)
+uniform float uSaturation;         // Transmission saturation multiplier
+uniform float uBrightness;         // Transmission brightness lift
+uniform float uDim;                // Backdrop dimming inside glass (0..1)
+uniform float uAlpha;              // Overall opacity multiplier
+
+uniform float2 uPressPos;          // Press / touch position in unpadded body-local px
+uniform float uPressRadius;        // Radius of press lens influence in px
+uniform float uPressAmount;        // Press intensity (0..1)
+
+uniform float uLensEnabled;        // 1 when selection lens (e.g. tab indicator) is active
+uniform float2 uLensCenter;        // Selection lens center in unpadded body-local px
+uniform float2 uLensHalfSize;      // Selection lens half size in px
+uniform float uLensRadius;         // Selection lens corner radius in px
+uniform float uLensBoost;          // Selection lens thickness / refraction boost
+
+float sdRoundBox(float2 p, float2 b, float r) {
+    float rr = clamp(r, 0.0, min(b.x, b.y));
+    float2 q = abs(p) - b + float2(rr, rr);
+    return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - rr;
+}
+
+float2 sdfNormal(float2 q, float2 b, float r) {
+    float d0 = sdRoundBox(q, b, r);
+    float dx = sdRoundBox(q + float2(1.0, 0.0), b, r);
+    float dy = sdRoundBox(q + float2(0.0, 1.0), b, r);
+    float2 g = float2(dx - d0, dy - d0);
+    float len = length(g);
+    if (len > 0.0001) {
+        return g / len;
+    }
+    return float2(0.0, -1.0);
+}
+
+half4 main(float2 fragCoord) {
+    float2 pad2 = float2(uPad, uPad);
+    float2 p = fragCoord - pad2;
+    float2 bodyHalf = uSize * 0.5;
+    float d = sdRoundBox(p - bodyHalf, bodyHalf, uRadius);
+    float2 n = sdfNormal(p - bodyHalf, bodyHalf, uRadius);
+
+    float lensDepth = max(uLensDepth, 1.0);
+    float edgeW = clamp(1.0 + d / lensDepth, 0.0, 1.0);
+    float edgeCurve = pow(edgeW, 1.6);
+
+    // Convex lens bending: inward offset magnifies the backdrop near the rim.
+    float2 offset = -n * (uRefraction * edgeCurve);
+    // Gentle interior convexity scaled by refraction strength.
+    offset += (bodyHalf - p) * (uRefraction / max(min(uSize.x, uSize.y), 1.0)) * 0.22;
+
+    float lensRimHighlight = 0.0;
+    float lensShadowDarken = 0.0;
+    float lensBodyLift = 0.0;
+    if (uLensEnabled > 0.5) {
+        float2 lq = p - uLensCenter;
+        float dl = sdRoundBox(lq, uLensHalfSize, uLensRadius);
+        float2 nl = sdfNormal(lq, uLensHalfSize, uLensRadius);
+        float lensInside = 1.0 - smoothstep(-1.2, 1.2, dl);
+        float lensEdgeW = clamp(1.0 + dl / max(lensDepth * 0.72, 2.0), 0.0, 1.0);
+
+        // Selection lens is a raised droplet: extra rim refraction + interior magnification.
+        float2 lensOffset = -nl * (uRefraction * 0.72 * uLensBoost * pow(lensEdgeW, 1.45));
+        lensOffset += (-lq) * (0.055 * uLensBoost * lensInside);
+        offset = mix(offset, offset * 0.6, lensInside) + lensOffset * lensInside;
+
+        float lndl = dot(nl, float2(-0.6, -0.8));
+        float lInsideDist = max(-dl, 0.0);
+        float lRim = exp(-lInsideDist / max(lensDepth * 0.28, 2.5)) * (1.0 - smoothstep(-1.5, 2.0, dl));
+        lensRimHighlight = (pow(clamp(lndl * 0.5 + 0.5, 0.0, 1.0), 3.0) * lRim
+                + exp(-abs(dl + 0.7) * 0.9) * 0.42)
+                * (0.55 + 0.4 * uLensBoost);
+        lensShadowDarken = pow(clamp(-lndl * 0.5 + 0.5, 0.0, 1.0), 2.0) * lRim * 0.24;
+        lensBodyLift = lensInside * 0.12;
+    }
+
+    // Local convex bulge under finger press / drag.
+    float2 dp = p - uPressPos;
+    float pr = max(uPressRadius, 1.0);
+    float pressFalloff = exp(-dot(dp, dp) / (pr * pr));
+    float2 pressDir = dp / max(length(dp), 0.01);
+    offset += -pressDir * (uRefraction * 0.9 * uPressAmount * pressFalloff);
+
+    // Sample backdrop with chromatic dispersion along the refraction vector.
+    float2 samplePos = fragCoord + offset;
+    float4 centerSample = float4(backdrop.eval(samplePos));
+    float3 refracted = float3(centerSample.x, centerSample.y, centerSample.z);
+    if (uDispersion > 0.01) {
+        float2 caDir = offset / max(length(offset), 0.01);
+        float caAmt = uDispersion * clamp(edgeCurve + uPressAmount * pressFalloff * 0.6, 0.0, 2.0);
+        float r = float(backdrop.eval(samplePos + caDir * caAmt).r);
+        float b = float(backdrop.eval(samplePos - caDir * caAmt).b);
+        refracted = float3(r, refracted.y, b);
+    }
+
+    // Saturation and brightness of transmitted light.
+    float lum = dot(refracted, float3(0.2126, 0.7152, 0.0722));
+    refracted = mix(float3(lum, lum, lum), refracted, uSaturation);
+    refracted = refracted + float3(uBrightness, uBrightness, uBrightness);
+
+    // Adaptive tint: prevent light glass washing out on bright backgrounds and dark glass on dark ones.
+    float tintLum = dot(float3(uTint.x, uTint.y, uTint.z), float3(0.2126, 0.7152, 0.0722));
+    float adaptShift = (lum - 0.5) * (0.5 - tintLum) * 1.1 * uAdaptive;
+    float tintAlpha = clamp(uTint.w + adaptShift, 0.0, 0.92);
+    float3 tinted = mix(refracted, float3(uTint.x, uTint.y, uTint.z), tintAlpha);
+    tinted = mix(tinted, float3(uTint.x, uTint.y, uTint.z), lensBodyLift);
+    tinted = tinted * (1.0 - clamp(uDim, 0.0, 1.0));
+
+    // Rim lighting and thickness shadows.
+    float ndl = dot(n, float2(-0.6, -0.8));
+    float insideDist = max(-d, 0.0);
+    float rimWidth = max(lensDepth * 0.36, 3.0);
+    float rimFalloff = exp(-insideDist / rimWidth);
+    float spec = pow(clamp(ndl * 0.5 + 0.5, 0.0, 1.0), 3.5) * rimFalloff * uHighlight;
+    float rimLine = exp(-abs(d + 0.8) * 0.9) * (0.32 + 0.68 * max(ndl, 0.0)) * uHighlight * 0.5;
+
+    float2 lightPos = mix(uSize * float2(0.22, 0.04), uPressPos, clamp(uPressAmount, 0.0, 1.0));
+    float sheen = exp(-length(p - lightPos) / max(min(uSize.x, uSize.y) * 0.65, 20.0))
+            * (0.04 + 0.16 * uPressAmount) * uHighlight;
+
+    float shadowBand = pow(clamp(-ndl * 0.5 + 0.5, 0.0, 1.0), 2.0)
+            * exp(-insideDist / (rimWidth * 1.25));
+    tinted = tinted * (1.0 - shadowBand * uInnerShadow * 0.3);
+    tinted = tinted * (1.0 - clamp(lensShadowDarken * uInnerShadow, 0.0, 0.6));
+
+    float totalSpec = spec + rimLine + sheen + lensRimHighlight * uHighlight * 0.7;
+    float3 lit = tinted + float3(uHighlightColor.x, uHighlightColor.y, uHighlightColor.z)
+            * (totalSpec * uHighlightColor.w);
+    lit = clamp(lit, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0));
+
+    // Antialiased body coverage + soft outer drop shadow, composited in premultiplied alpha.
+    float coverage = 1.0 - smoothstep(-0.75, 0.75, d);
+    float shadowDist = max(sdRoundBox(p - bodyHalf - float2(0.0, uPad * 0.18), bodyHalf, uRadius), 0.0);
+    float sigma = max(uPad * 0.36, 4.0);
+    float shadowA = exp(-(shadowDist * shadowDist) / (2.0 * sigma * sigma))
+            * clamp(uOuterShadow, 0.0, 1.0) * 0.3;
+
+    float a = clamp(coverage * uAlpha, 0.0, 1.0);
+    float4 bodyPre = float4(lit.x * a, lit.y * a, lit.z * a, a);
+    float4 shadowPre = float4(0.0, 0.0, 0.0, shadowA * clamp(uAlpha, 0.0, 1.0));
+    float4 outPre = bodyPre + shadowPre * (1.0 - a);
+    return half4(half(outPre.x), half(outPre.y), half(outPre.z), half(outPre.w));
+}

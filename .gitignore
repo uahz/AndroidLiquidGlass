@@ -1,0 +1,46 @@
+# IDE and OS
+*.iml
+.idea/
+.vscode/
+.DS_Store
+captures/
+
+# Gradle and build outputs
+.gradle/
+build/
+**/build/
+.kotlin/
+out/
+.cxx/
+.externalNativeBuild/
+
+# Local SDK configuration
+local.properties
+
+# Signing keys, keystores, certificates and credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+keystore.properties
+signing.properties
+secrets.properties
+credentials.properties
+credentials.json
+.env
+.env.*
+
+# Service / account configuration secrets
+google-services.json
+google-services.json.bak
+service-account*.json
+
+# Packaged binaries
+*.apk
+*.aab
+*.ap_
+*.dex
+mapping.txt
