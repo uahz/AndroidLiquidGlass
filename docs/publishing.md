@@ -29,7 +29,7 @@ Both libraries apply `maven-publish` and configure:
   - `groupId` = `project.group` (from `POM_GROUP_ID` or default).
   - `artifactId` = `"glass-core"` / `"glass-compose"`.
   - `version` = `project.version` (from `POM_VERSION` or default).
-  - `pom.name`, `pom.description` are set, and `pom.url` = `POM_URL` Gradle property or `"https://github.com/OWNER/AndroidLiquidGlass"`.
+  - `pom.name`, `pom.description` are set, and `pom.url` = `POM_URL` Gradle property or `"https://github.com/uahz/AndroidLiquidGlass"`.
 
 Commands (run from repo root):
 
@@ -143,14 +143,14 @@ This section describes how to publish a real release to **Maven Central** via th
 ### 3.2 POM metadata required by Maven Central (currently incomplete)
 
 Current POM blocks in `glass-core/build.gradle.kts` and `glass-compose/build.gradle.kts` set `name`, `description`, `url` — and leave:
-- `url` = `POM_URL` Gradle property or default `"https://github.com/OWNER/AndroidLiquidGlass"` (placeholder `OWNER` — replace with real GitHub owner once known, pass `-PPOM_URL=https://github.com/<you>/AndroidLiquidGlass` in the meantime, or set a real URL in `build.gradle.kts`).
-- `licenses { ... }`, `scm { ... }`, `developers { ... }` — **not yet added** (license is pending user confirmation; SCM/developer URLs depend on GitHub owner).
+- `url` = `POM_URL` Gradle property or default `"https://github.com/uahz/AndroidLiquidGlass"` (GitHub owner `uahz` verified via authenticated GitHub API on 2026-12-26).
+- `licenses { ... }`, `scm { ... }`, `developers { ... }` — **not yet added** (`licenses` is pending owner choosing a license type; SCM/developer URLs below use verified owner `uahz`).
 
-Once license and GitHub owner are confirmed, complete each library's `pom { ... }` block:
+Once license is confirmed, complete each library's `pom { ... }` block:
 
 ```kotlin
 // Inside MavenPublication("mavenRelease") { pom { ... } }
-val repoUrl = "https://github.com/<YOUR_GITHUB_USER>/AndroidLiquidGlass"
+val repoUrl = "https://github.com/uahz/AndroidLiquidGlass"
 url.set(repoUrl)
 licenses {
     license {
@@ -160,13 +160,13 @@ licenses {
 }
 developers {
     developer {
-        id.set("<github-username>")
-        name.set("<display name>")
+        id.set("uahz")
+        name.set("uahz")
     }
 }
 scm {
-    connection.set("scm:git:git://github.com/<YOUR_GITHUB_USER>/AndroidLiquidGlass.git")
-    developerConnection.set("scm:git:ssh://github.com/<YOUR_GITHUB_USER>/AndroidLiquidGlass.git")
+    connection.set("scm:git:git://github.com/uahz/AndroidLiquidGlass.git")
+    developerConnection.set("scm:git:ssh://github.com/uahz/AndroidLiquidGlass.git")
     url.set("$repoUrl")
 }
 ```

@@ -65,7 +65,7 @@ afterEvaluate {
                 pom {
                     name.set("AndroidLiquidGlass Core")
                     description.set("AGSL background sampling, refraction and material rendering core for AndroidLiquidGlass.")
-                    url.set(findProperty("POM_URL")?.toString() ?: "https://github.com/OWNER/AndroidLiquidGlass")
+                    url.set(findProperty("POM_URL")?.toString() ?: "https://github.com/uahz/AndroidLiquidGlass")
                 }
             }
         }

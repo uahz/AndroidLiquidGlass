@@ -29,7 +29,7 @@ Maven 坐标（默认值，可通过 Gradle 属性覆盖）：
   - `groupId` = `project.group`（取自 `POM_GROUP_ID` 或默认值）。
   - `artifactId` = `"glass-core"` / `"glass-compose"`。
   - `version` = `project.version`（取自 `POM_VERSION` 或默认值）。
-  - 设置了 `pom.name`、`pom.description`，`pom.url` 取自 `POM_URL` 或默认 `"https://github.com/OWNER/AndroidLiquidGlass"`。
+  - 设置了 `pom.name`、`pom.description`，`pom.url` 取自 `POM_URL` 或默认 `"https://github.com/uahz/AndroidLiquidGlass"`。
 
 在仓库根目录执行：
 
@@ -143,14 +143,14 @@ dependencies {
 ### 3.2 Maven Central 要求的 POM 元数据（当前尚未补齐）
 
 当前两个库的 `pom { ... }` 只设置了 `name`、`description`、`url`：
-- `url` = `POM_URL` 属性或默认 `"https://github.com/OWNER/AndroidLiquidGlass"`（其中 `OWNER` 为占位符——确认真实 GitHub 所有者后需替换，也可临时传 `-PPOM_URL=https://github.com/<你的用户名>/AndroidLiquidGlass` 或直接写入 `build.gradle.kts`）。
-- `licenses { ... }`、`scm { ... }`、`developers { ... }`——**尚未添加**（许可证待用户确认；SCM 与开发者 URL 依赖 GitHub 用户名）。
+- `url` = `POM_URL` 属性或默认 `"https://github.com/uahz/AndroidLiquidGlass"`（GitHub 所有者 `uahz` 已于 2026-12-26 通过 GitHub API 鉴权验证）。
+- `licenses { ... }`、`scm { ... }`、`developers { ... }`——**尚未添加**（`licenses` 待所有者选定许可证类型；下方 SCM 与开发者 URL 使用已核实的 `uahz`）。
 
-许可证与 GitHub 所有者确认后，在每个库的 `pom { ... }` 中补全：
+许可证确认后，在每个库的 `pom { ... }` 中补全：
 
 ```kotlin
 // 位于 MavenPublication("mavenRelease") { pom { ... } } 内
-val repoUrl = "https://github.com/<你的GitHub用户名>/AndroidLiquidGlass"
+val repoUrl = "https://github.com/uahz/AndroidLiquidGlass"
 url.set(repoUrl)
 licenses {
     license {
@@ -160,13 +160,13 @@ licenses {
 }
 developers {
     developer {
-        id.set("<github-username>")
-        name.set("<显示名称>")
+        id.set("uahz")
+        name.set("uahz")
     }
 }
 scm {
-    connection.set("scm:git:git://github.com/<你的GitHub用户名>/AndroidLiquidGlass.git")
-    developerConnection.set("scm:git:ssh://github.com/<你的GitHub用户名>/AndroidLiquidGlass.git")
+    connection.set("scm:git:git://github.com/uahz/AndroidLiquidGlass.git")
+    developerConnection.set("scm:git:ssh://github.com/uahz/AndroidLiquidGlass.git")
     url.set("$repoUrl")
 }
 ```

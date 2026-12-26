@@ -83,7 +83,7 @@ afterEvaluate {
                 pom {
                     name.set("AndroidLiquidGlass Compose")
                     description.set("Jetpack Compose Liquid Glass components including floating GlassFloatingTabBar.")
-                    url.set(findProperty("POM_URL")?.toString() ?: "https://github.com/OWNER/AndroidLiquidGlass")
+                    url.set(findProperty("POM_URL")?.toString() ?: "https://github.com/uahz/AndroidLiquidGlass")
                 }
             }
         }
